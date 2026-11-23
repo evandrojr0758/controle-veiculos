@@ -379,15 +379,62 @@ if view in ('vehicles','out','return'):
     confirmar_km_final(plate,m['id'],initial,int(kf))
 
 elif view=='panel':
- top('PAINEL DA FROTA · TEMPO REAL'); busy=len(opened)
- st.markdown(f"<div class='metrics'><div class='metric'>FROTA<b>{len(vs)}</b></div><div class='metric'>DISPONÍVEIS<b>{len(vs)-busy}</b></div><div class='metric'>EM USO<b>{busy}</b></div></div>",unsafe_allow_html=True)
- panelcards=[]
+ # Painel exclusivo de consulta: utiliza os dados e intervalos de revisao ja cadastrados.
+ st.markdown("""<style>
+ .stApp{background:#06182c!important;color:#f8fafc!important}
+ .block-container{max-width:100%!important;width:100%!important;padding:12px 18px 24px!important}
+ .monitor-head{background:linear-gradient(110deg,#081a36,#092b4b);border:1px solid #17436a;border-radius:17px;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px;color:white}
+ .monitor-brand{font-size:clamp(23px,3vw,43px);font-weight:950;letter-spacing:.5px}.monitor-sub{font-size:clamp(11px,1.3vw,19px);color:#c5dcf2;font-weight:750}
+ .monitor-time{font-size:clamp(11px,1.2vw,18px);color:#b9d6ef;text-align:right}
+ .monitor-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+ .monitor-metric{background:#0c2946;border:1px solid #25577d;border-radius:14px;text-align:center;padding:10px;color:#b8d5ec;font-size:clamp(12px,1.3vw,19px);font-weight:800}
+ .monitor-metric strong{display:block;color:#fff;font-size:clamp(25px,3vw,44px);line-height:1.1}
+ .monitor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+ .monitor-card{background:linear-gradient(120deg,#0c2a3c,#081c34);border:2px solid #18b75b;border-radius:18px;padding:15px;min-width:0;color:#fff}
+ .monitor-card.inuse{border-color:#f59e0b;background:linear-gradient(120deg,#273128,#0b2038)}
+ .monitor-card.warning{border-color:#f59e0b}
+ .monitor-card.critical{border-color:#ef4444}
+ .monitor-status{display:inline-block;border-radius:25px;background:#16a34a;padding:5px 14px;color:white;font-size:clamp(11px,1.1vw,17px);font-weight:950}
+ .monitor-card.inuse .monitor-status{background:#ed8b0c}
+ .monitor-content{display:grid;grid-template-columns:27% minmax(0,1fr) 34%;gap:14px;align-items:center;margin-top:12px}
+ .monitor-photo{width:100%;height:clamp(95px,11vw,180px);object-fit:contain}
+ .monitor-plate{font-size:clamp(22px,2.5vw,39px);font-weight:950;letter-spacing:.5px;line-height:1.1}
+ .monitor-model{font-size:clamp(12px,1.25vw,19px);font-weight:850;margin:4px 0 12px}
+ .monitor-label{color:#b7cee2;font-size:clamp(11px,1vw,16px)}
+ .monitor-value{font-size:clamp(17px,1.7vw,28px);font-weight:950}
+ .monitor-rev{border-left:1px solid #376078;padding-left:14px;min-width:0}
+ .monitor-rev-value{font-size:clamp(15px,1.65vw,27px);font-weight:900;margin:3px 0 13px}
+ .monitor-left{display:inline-block;border-radius:9px;background:#0e9651;padding:7px 11px;font-size:clamp(15px,1.55vw,26px);font-weight:950}
+ .monitor-left.warn{background:#d97706}.monitor-left.danger{background:#dc2626}
+ .monitor-trip{margin-top:10px;color:#dce9f5;font-size:clamp(11px,1.1vw,17px);line-height:1.6;overflow-wrap:anywhere}
+ .monitor-foot{margin-top:13px;text-align:right;color:#93b5d0;font-size:13px}
+ @media(max-width:850px){.monitor-grid{grid-template-columns:1fr}.monitor-content{grid-template-columns:25% minmax(0,1fr) 34%}}
+ @media(max-width:480px){.monitor-head{padding:12px}.monitor-content{gap:8px}.monitor-card{padding:10px}.monitor-rev{padding-left:8px}}
+ </style>""",unsafe_allow_html=True)
+ busy=len(opened)
+ stamp=datetime.now(TZ).strftime('%d/%m/%Y %H:%M')
+ st.markdown(f"<div class='monitor-head'><div><div class='monitor-brand'>10 SUL</div><div class='monitor-sub'>CONTROLE DE VEÍCULOS · ACOMPANHAMENTO</div></div><div class='monitor-time'>● ONLINE<br>Atualizado: {stamp}<br>{esc(UNITS[UNIT])}</div></div>",unsafe_allow_html=True)
+ st.markdown(f"<div class='monitor-metrics'><div class='monitor-metric'>FROTA TOTAL<strong>{len(vs)}</strong></div><div class='monitor-metric'>DISPONÍVEIS<strong>{len(vs)-busy}</strong></div><div class='monitor-metric'>EM USO<strong>{busy}</strong></div></div>",unsafe_allow_html=True)
+ cards=[]
  for v in vs:
-  m=opened.get(v['placa']); target,left,pct=revision(v); status=(f"<div class='pstatus busy'>● EM USO</div><div class='info'>👤 <b>Com:</b> {esc(m.get('pessoas'))}<br>📍 <b>Destino:</b> {esc(m.get('destino'))}<br>⌛ <b>Tempo em uso:</b> {duration(m.get('data_hora_saida'))}</div>" if m else "<div class='pstatus free'>● DISPONÍVEL</div>")
-  revtxt='Revisão não cadastrada' if target is None else (f'REVISÃO VENCIDA HÁ {km(abs(left))}' if left<0 else f'FALTAM {km(left)}')
-  panelcards.append(f"<div class='panelcard'><div class='panelmain'><img src='{image(v.get('foto'))}'><div>{status}<div class='plate'>{esc(v.get('placa'))}</div><div class='model'>{esc(v.get('modelo'))}</div><div class='company'>{esc(units_by_plate[v['placa']])}</div><div class='info'>KM atual: <b>{km(v.get('km_atual'))}</b></div></div></div><div class='revbox'>{revtxt}</div>{revision_appointment_banner(v)}</div>")
- st.markdown("<div class='panelgrid'>"+''.join(panelcards)+"</div>",unsafe_allow_html=True)
- st.markdown("<meta http-equiv='refresh' content='15'>",unsafe_allow_html=True)
+  m=opened.get(v['placa'])
+  target,left,_=revision(v)
+  if target is None:
+   remaining='NÃO CADASTRADA'; tone='warn'; rev_value='—'; card_tone='warning'
+  elif left<=0:
+   remaining=('VENCIDA '+km(abs(left))) if left<0 else 'REVISÃO VENCIDA'; tone='danger';rev_value=km(target);card_tone='critical'
+  elif left<=1000:
+   remaining='BLOQUEADO · '+km(left);tone='danger';rev_value=km(target);card_tone='critical'
+  elif left<=2000:
+   remaining=km(left);tone='warn';rev_value=km(target);card_tone='warning'
+  else:
+   remaining=km(left);tone='';rev_value=km(target);card_tone=''
+  trip=(f"<div class='monitor-trip'>👤 {esc(m.get('condutor') or m.get('pessoas') or 'Não informado')}<br>📍 {esc(m.get('destino') or 'Não informado')}<br>◷ Em uso: {duration(m.get('data_hora_saida'))}</div>" if m else '')
+  photo=image(v.get('foto'))
+  photo_html=f"<img class='monitor-photo' src='{esc(photo)}' alt='Foto do veículo'>" if photo else "<div class='monitor-label'>🚗 FOTO INDISPONÍVEL</div>"
+  cards.append(f"<div class='monitor-card {'inuse' if m else card_tone}'><span class='monitor-status'>{'● EM USO' if m else '● DISPONÍVEL'}</span><div class='monitor-content'><div>{photo_html}</div><div><div class='monitor-plate'>{esc(v['placa'])}</div><div class='monitor-model'>{esc(v.get('modelo'))}</div><div class='monitor-label'>KM ATUAL</div><div class='monitor-value'>{km(v.get('km_atual'))}</div>{trip}</div><div class='monitor-rev'><div class='monitor-label'>PRÓXIMA REVISÃO</div><div class='monitor-rev-value'>{rev_value}</div><div class='monitor-label'>KM RESTANTE</div><div class='monitor-left {tone}'>{remaining}</div></div></div></div>")
+ st.markdown("<div class='monitor-grid'>"+''.join(cards)+"</div>",unsafe_allow_html=True)
+ st.markdown("<div class='monitor-foot'>Atualização automática a cada 30 segundos · Somente consulta</div><meta http-equiv='refresh' content='30'>",unsafe_allow_html=True)
 
 elif view=='admin':
  top('ADMINISTRAÇÃO DA FROTA')
