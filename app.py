@@ -354,7 +354,7 @@ if view in ('vehicles','out','return'):
   if save:
    if revision_usage_blocked(v,ki):st.error(REVISION_BLOCK_MESSAGE)
    elif v.get('km_atual') is None and int(ki)<=0:st.error('Informe o KM atual do hodômetro para iniciar o controle deste veículo.')
-   elif not dest.strip() or not people.strip() or not driver.strip():st.error('Informe o DESTINO, os OCUPANTES e o CONDUTOR antes de registrar a saída.')
+   elif not dest.strip() or not driver.strip():st.error('Informe o DESTINO e o CONDUTOR antes de registrar a saída.')
    else:
     confirmar_km_inicial(plate,dest.strip(),people.strip(),int(ki),driver.strip())
  else:
