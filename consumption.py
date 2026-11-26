@@ -1,6 +1,7 @@
 """Read-only fuel reporting. Source records never update fleet odometers."""
 import re
 import html
+import streamlit as st
 
 MONTHS = {'01': 'Janeiro', '02': 'Fevereiro', '03': 'Março', '04': 'Abril',
           '05': 'Maio', '06': 'Junho', '07': 'Julho', '08': 'Agosto',
@@ -19,8 +20,9 @@ def number(value, decimals=2):
     return f'{value:,.{decimals}f}'.replace(',', '_').replace('.', ',').replace('_', '.')
 
 
-def load_reports(db):
-    response = db.table('consumo_relatorios').select('conteudo').order('periodo').execute()
+@st.cache_data(show_spinner=False, max_entries=1, ttl=900)
+def load_reports(_db):
+    response = _db.table('consumo_relatorios').select('conteudo').order('periodo').execute()
     return [row['conteudo'] for row in (response.data or [])]
 
 
