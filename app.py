@@ -130,9 +130,17 @@ def revision_completion_values(v,completed_date,completed_km):
  # than the last trip. Preserve a higher odometer when recording past work.
  current_km=max(int(v.get('km_atual') or 0),int(completed_km))
  return {'data_ultima_revisao':completed_date.isoformat(),'km_ultima_revisao':int(completed_km),'km_atual':current_km,'data_revisao_agendada':None,'hora_revisao_agendada':None}
+@st.cache_data(show_spinner=False, max_entries=1, ttl=3600)
+def load_vehicle_photos(_db):
+ rows=_db.table('veiculos').select('placa,foto').order('placa').execute().data or []
+ return {row['placa']:row.get('foto') for row in rows if row.get('foto')}
+
 def load():
- vs=DB.table('veiculos').select('*').order('placa').execute().data or []
- ms=DB.table('movimentacoes').select('*').eq('status','EM USO').order('data_hora_saida',desc=True).execute().data or []
+ vs=DB.table('veiculos').select('placa,modelo,empresa,unidade,km_atual,intervalo_revisao,km_ultima_revisao,data_ultima_revisao,data_revisao_agendada,hora_revisao_agendada,atualizado_em').order('placa').execute().data or []
+ photos=load_vehicle_photos(DB)
+ for vehicle in vs:
+  vehicle['foto']=photos.get(vehicle['placa'])
+ ms=DB.table('movimentacoes').select('id,placa,status,data_hora_saida,data_hora_retorno,km_inicial,km_final,condutor,destino,pessoas').eq('status','EM USO').order('data_hora_saida',desc=True).execute().data or []
  return vs,{m['placa']:m for m in ms}
 def vehicle_registration_values(plate,model,unit,reading,vehicles=()):
  normalized=re.sub(r'[\s-]','',plate).upper()
@@ -217,7 +225,7 @@ def confirmar_km_inicial(placa,destino,ocupantes,km_inicial,condutor):
  confirmar,corrigir=st.columns(2)
  if confirmar.button('✅ SIM, REGISTRAR',key='confirmar_km_inicial',use_container_width=True,type='primary'):
   try:
-   latest=DB.table('veiculos').select('*').eq('placa',placa).limit(1).execute().data or []
+   latest=DB.table('veiculos').select('km_atual,km_ultima_revisao,intervalo_revisao').eq('placa',placa).limit(1).execute().data or []
   except Exception:
    st.error('Não foi possível conferir a revisão. Atualize a tela e tente novamente.'); return
   if not latest:
@@ -525,7 +533,7 @@ elif view=='admin':
    DB.table('veiculos').update({'data_ultima_revisao':dr.isoformat(),'km_ultima_revisao':int(kr),'atualizado_em':now()}).eq('placa',v['placa']).execute(); st.success('Revisão atualizada.'); st.rerun()
  elif tab=='historico':
   st.markdown("<div class='title'>Histórico de movimentações</div>",unsafe_allow_html=True)
-  hist=DB.table('movimentacoes').select('*').in_('placa',[v['placa'] for v in vs]).order('data_hora_saida',desc=True).limit(100).execute().data or []
+  hist=DB.table('movimentacoes').select('id,placa,status,data_hora_saida,data_hora_retorno,km_inicial,km_final,pessoas,destino').in_('placa',[v['placa'] for v in vs]).order('data_hora_saida',desc=True).limit(100).execute().data or []
   modelos_historico={v['placa']:str(v.get('modelo') or 'Modelo não informado') for v in vs}
   for m in hist:
    modelo_historico=modelos_historico.get(m.get('placa'),'Modelo não informado')
@@ -567,6 +575,7 @@ elif view=='admin':
       st.error('O cadastro de novos veículos ainda aguarda liberação do responsável pelo sistema.')
      else:st.error('Não foi possível confirmar o cadastro. Atualize a lista antes de tentar novamente.')
     else:
+     load_vehicle_photos.clear()
      st.session_state['new_photo_version']=photo_version+1
      st.session_state['vehicle_registered']=f"Veículo {values['placa']} cadastrado em {UNITS[new_unit]}."
      if UNIT!='TODAS':UNIT=new_unit
@@ -591,6 +600,7 @@ elif view=='admin':
      except ValueError as error:st.error(str(error))
      except Exception as error:st.error(getattr(error,'message','Não foi possível salvar. Atualize a tela e tente novamente.'))
      else:
+      load_vehicle_photos.clear()
       st.session_state['vehicle_registered']=f"Veículo {values['placa']} atualizado."
       if UNIT!='TODAS':UNIT=values['unidade']
       setview('admin',tab='veiculos')
