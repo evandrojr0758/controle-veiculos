@@ -37,7 +37,10 @@ class NeonVehicles:
     def start_trip(self, trip, revision_blocked):
         with self.connect() as conn:
             row = conn.execute(
-                "SELECT row_to_json(v.*) FROM public.veiculos v WHERE placa=%s FOR UPDATE",
+                "SELECT json_build_object('km_atual', km_atual, "
+                "'km_ultima_revisao', km_ultima_revisao, "
+                "'intervalo_revisao', intervalo_revisao) "
+                "FROM public.veiculos WHERE placa=%s FOR UPDATE",
                 (trip["placa"],),
             ).fetchone()
             if row is None:
@@ -164,5 +167,6 @@ class VehicleQuery:
             else:
                 stmt = sql.SQL("UPDATE {} SET ({}) = ({})").format(self.target, columns, record) + where
             params.insert(0, Json(self.payload))
-        query = sql.SQL("WITH v AS ({} RETURNING *) SELECT row_to_json(v.*) FROM v").format(stmt)
+        returned = columns if self.operation == "update" else sql.SQL("*")
+        query = sql.SQL("WITH v AS ({} RETURNING {}) SELECT row_to_json(v.*) FROM v").format(stmt, returned)
         return [r[0] for r in conn.execute(query, params)]
