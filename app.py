@@ -130,7 +130,7 @@ def revision_completion_values(v,completed_date,completed_km):
  # than the last trip. Preserve a higher odometer when recording past work.
  current_km=max(int(v.get('km_atual') or 0),int(completed_km))
  return {'data_ultima_revisao':completed_date.isoformat(),'km_ultima_revisao':int(completed_km),'km_atual':current_km,'data_revisao_agendada':None,'hora_revisao_agendada':None}
-@st.cache_data(show_spinner=False, max_entries=1, ttl=3600)
+@st.cache_data(show_spinner=False, max_entries=1, ttl=86400)
 def load_vehicle_photos(_db):
  rows=_db.table('veiculos').select('placa,foto').order('placa').execute().data or []
  return {row['placa']:row.get('foto') for row in rows if row.get('foto')}
